@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Typing Speed Challenge</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+          colors: { ink: '#0f1117', panel: '#171a23', line: '#262a36', accent: '#f5b942' },
+        },
+      },
+    };
+  </script>
+  <style>
+    .ch { transition: color .05s; }
+    .ch.ok { color: #e5e7eb; }
+    .ch.bad { color: #f87171; background: rgba(248,113,113,.12); border-radius: 2px; }
+    .ch.bad.space { text-decoration: underline; text-decoration-color: #f87171; }
+    .ch.cur { position: relative; }
+    .ch.cur::before {
+      content: ''; position: absolute; left: -1px; top: 10%; height: 80%; width: 2px;
+      background: #f5b942; animation: blink 1s steps(1) infinite;
+    }
+    .typing .ch.cur::before { animation: none; }
+    @keyframes blink { 50% { opacity: 0; } }
+    #textWrap { mask-image: linear-gradient(to bottom, #000 75%, transparent); }
+  </style>
+</head>
+<body class="h-full bg-ink text-gray-300 font-sans antialiased">
+  <div class="max-w-5xl mx-auto px-4 py-8 lg:py-12">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-10">
+      <h1 class="text-2xl font-extrabold tracking-tight text-white">
+        <span class="text-accent">⌨</span> Typing Speed Challenge
+      </h1>
+      <div class="flex items-center gap-1 bg-panel border border-line rounded-lg p-1" id="modeButtons">
+        <span class="text-xs uppercase tracking-wider text-gray-500 px-2">time</span>
+        <button data-mode="15" class="mode-btn px-3 py-1.5 rounded-md text-sm font-semibold">15s</button>
+        <button data-mode="30" class="mode-btn px-3 py-1.5 rounded-md text-sm font-semibold">30s</button>
+        <button data-mode="60" class="mode-btn px-3 py-1.5 rounded-md text-sm font-semibold">60s</button>
+      </div>
+    </header>
+
+    <!-- Live stats -->
+    <section class="grid grid-cols-3 gap-3 mb-6">
+      <div class="bg-panel border border-line rounded-xl p-4">
+        <div class="text-xs uppercase tracking-wider text-gray-500">Time</div>
+        <div id="statTime" class="text-3xl font-mono font-semibold text-accent">30</div>
+      </div>
+      <div class="bg-panel border border-line rounded-xl p-4">
+        <div class="text-xs uppercase tracking-wider text-gray-500">WPM</div>
+        <div id="statWpm" class="text-3xl font-mono font-semibold text-white">0</div>
+      </div>
+      <div class="bg-panel border border-line rounded-xl p-4">
+        <div class="text-xs uppercase tracking-wider text-gray-500">Accuracy</div>
+        <div id="statAcc" class="text-3xl font-mono font-semibold text-white">100%</div>
+      </div>
+    </section>
+
+    <!-- Typing area -->
+    <section class="relative bg-panel border border-line rounded-2xl p-6 md:p-8 cursor-text" id="typingBox">
+      <div id="textWrap" class="overflow-hidden" style="height: 7.5em; font-size: 1.5rem; line-height: 2.5em;">
+        <div id="text" class="font-mono text-gray-600 break-words transition-transform duration-150"></div>
+      </div>
+      <input id="hiddenInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+             class="absolute opacity-0 pointer-events-none" aria-label="Type the text shown" />
+      <div id="focusHint" class="absolute inset-0 hidden items-center justify-center rounded-2xl bg-ink/80 backdrop-blur-sm text-gray-300 font-semibold">
+        Click here or press any key to focus
+      </div>
+    </section>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 mt-4 text-sm text-gray-500">
+      <p>Start typing to begin · <kbd class="px-1.5 py-0.5 bg-panel border border-line rounded text-gray-300">Tab</kbd> or
+        <kbd class="px-1.5 py-0.5 bg-panel border border-line rounded text-gray-300">Esc</kbd> to restart</p>
+      <button id="restartBtn" class="px-4 py-2 rounded-lg border border-line hover:border-accent hover:text-white transition">↻ New text</button>
+    </div>
+
+    <!-- Leaderboard -->
+    <section class="mt-14">
+      <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+        <div>
+          <h2 class="text-xl font-bold text-white">Global Leaderboard</h2>
+          <p class="text-sm text-gray-500">Best run per player · <span id="lbModeLabel">30s</span> mode</p>
+        </div>
+        <div class="flex gap-1 bg-panel border border-line rounded-lg p-1" id="periodButtons">
+          <button data-period="all"   class="period-btn px-3 py-1.5 rounded-md text-sm font-semibold">All time</button>
+          <button data-period="week"  class="period-btn px-3 py-1.5 rounded-md text-sm font-semibold">This week</button>
+          <button data-period="today" class="period-btn px-3 py-1.5 rounded-md text-sm font-semibold">Today</button>
+        </div>
+      </div>
+      <div class="bg-panel border border-line rounded-2xl overflow-hidden">
+        <table class="w-full text-left">
+          <thead class="text-xs uppercase tracking-wider text-gray-500 border-b border-line">
+            <tr>
+              <th class="px-5 py-3 w-16">#</th>
+              <th class="px-5 py-3">Player</th>
+              <th class="px-5 py-3 text-right">WPM</th>
+              <th class="px-5 py-3 text-right">Accuracy</th>
+              <th class="px-5 py-3 text-right hidden sm:table-cell">Date</th>
+            </tr>
+          </thead>
+          <tbody id="lbBody" class="font-mono text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Results modal -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-panel border border-line rounded-2xl p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-white mb-5">Time's up!</h3>
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="bg-ink rounded-xl p-4 text-center">
+          <div class="text-xs uppercase tracking-wider text-gray-500">WPM</div>
+          <div id="resWpm" class="text-4xl font-mono font-semibold text-accent">0</div>
+        </div>
+        <div class="bg-ink rounded-xl p-4 text-center">
+          <div class="text-xs uppercase tracking-wider text-gray-500">Accuracy</div>
+          <div id="resAcc" class="text-4xl font-mono font-semibold text-white">0%</div>
+        </div>
+      </div>
+      <dl class="grid grid-cols-3 gap-2 text-center text-xs text-gray-500 mb-6">
+        <div><dt>Correct chars</dt><dd id="resCorrect" class="font-mono text-gray-200 text-base">0</dd></div>
+        <div><dt>Keystrokes</dt><dd id="resKeys" class="font-mono text-gray-200 text-base">0</dd></div>
+        <div><dt>Errors</dt><dd id="resErrors" class="font-mono text-red-400 text-base">0</dd></div>
+      </dl>
+
+      <form id="saveForm" class="space-y-3">
+        <label for="playerName" class="block text-sm text-gray-400">Your name for the leaderboard</label>
+        <input id="playerName" maxlength="30" required
+               class="w-full bg-ink border border-line rounded-lg px-4 py-2.5 text-white focus:outline-none focus:border-accent"
+               placeholder="e.g. SpeedyFingers" />
+        <p id="saveMsg" class="text-sm min-h-[1.25rem]"></p>
+        <div class="flex gap-2">
+          <button type="submit" id="saveBtn"
+                  class="flex-1 bg-accent text-ink font-bold rounded-lg py-2.5 hover:brightness-110 disabled:opacity-50 transition">Save score</button>
+          <button type="button" id="tryAgainBtn"
+                  class="flex-1 border border-line rounded-lg py-2.5 hover:border-gray-400 hover:text-white transition">Try again</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
